@@ -12,6 +12,7 @@ import { dequal } from 'dequal/lite'
 import { createContext, useContext, useEffect, useState, useMemo } from 'react'
 import { useVal } from 'use-value-enhancer'
 import { useTranslate } from 'val-i18n-react'
+import { defaultAgentModel } from '../../../../flow/common/agent.ts'
 import { currentFlowModelVersion } from '../../../../flow/common/change.ts'
 import { decodeRevisionContent } from '../../../../flow/common/changeSchema.ts'
 import { ValueEditorFeedback } from '../../../../form/browser/fieldControl.tsx'
@@ -93,7 +94,7 @@ function EditableAgentSettingsProvider({
     const value = changes.value
     const notification = value.kind === 'agent' ? value.notification : undefined
     const notificationInputs = notification?.inputDefinitions ?? []
-    if (value.kind == 'agent' && (!value.model.trim() || !Number.isSafeInteger(value.maxRounds) || value.maxRounds < 1 || value.maxRounds > 100)) return false
+    if (value.kind == 'agent' && (!Number.isSafeInteger(value.maxRounds) || value.maxRounds < 1 || value.maxRounds > 100)) return false
     if (!agentFixedValuesValid(value, notificationInputs)) {
       setValidationError(t('agent.invalidValues'))
       return false
@@ -215,25 +216,19 @@ function AgentSettingsContent({
       </div>
     </section>
   )
-  const modelError = config.model.trim() ? undefined : t('agent.modelRequired')
   const roundsError = Number.isSafeInteger(config.maxRounds) && config.maxRounds >= 1 && config.maxRounds <= 100 ? undefined : t('agent.roundsInvalid')
   const advanced = (
     <fieldset className="grid gap-4 border-0 p-0 m-0">
       <Field>
         <FieldLabel htmlFor={`${nodeId}-model`}>{t('agent.model')}</FieldLabel>
-        <ValueEditorFeedback error={modelError}>
-          {(errorId) => (
-            <Input
-              aria-describedby={errorId}
-              aria-invalid={modelError != null}
-              id={`${nodeId}-model`}
-              readOnly={disabled}
-              value={config.model}
-              onBlur={() => void save?.()}
-              onChange={(event) => setConfig?.({ ...config, model: event.target.value }, false)}
-            />
-          )}
-        </ValueEditorFeedback>
+        <Input
+          id={`${nodeId}-model`}
+          placeholder={defaultAgentModel}
+          readOnly={disabled}
+          value={config.model}
+          onBlur={() => void save?.()}
+          onChange={(event) => setConfig?.({ ...config, model: event.target.value }, false)}
+        />
       </Field>
       <Field orientation="horizontal">
         <div className="agent-code-copy">

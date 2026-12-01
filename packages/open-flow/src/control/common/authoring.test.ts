@@ -9,6 +9,7 @@ import { checkInputSource } from '../../flow/common/graph.ts'
 import { inverseFlowChanges } from '../../flow/common/inverseChanges.ts'
 import { currentEngineContract, findEngineContract } from '../../runtime/common/engineContract.ts'
 import { authoringDiagnostics, compileAuthoring, importValidation, readAuthoring, searchAuthoring, unboundProviderIds } from './authoring.ts'
+import { authoringSchema } from './authoringSchema.ts'
 const empty: RevisionContent = {
   modelVersion: currentFlowModelVersion,
   modules: {},
@@ -762,4 +763,24 @@ it('collects unbound provider IDs and static diagnostics for imported workflows'
   expect(checked.status).toBe('invalid')
   expect(checked.unboundProviderIds).toEqual(['github', 'notion'])
   expect(checked.diagnostics).toEqual(expect.arrayContaining([expect.objectContaining({ nodes: [codeId], code: 'task.missing-entry' })]))
+})
+
+it('defaults Agent model to deepseek-flash on creation, clear, and schema discovery', async () => {
+  const created = await edit(empty, [{ op: 'node.add', type: 'agent', as: 'agent', name: 'Agent' }])
+  const ref = created.nodes.agent!
+  const initialTask = taskAt(created.content, ref)
+  if (!('executor' in initialTask) || initialTask.executor.kind != 'agent') throw new Error('Agent expected')
+  expect(initialTask.executor.model).toBe('deepseek-flash')
+  expect(agentConfigIssues(initialTask)).toEqual([])
+
+  const updated = await edit(created.content, [{ op: 'node.update', node: ref, set: { config: { model: 'custom-model' } } }])
+  const cleared = await edit(updated.content, [{ op: 'node.update', node: ref, set: {}, clear: [['config', 'model']] }])
+  const clearedTask = taskAt(cleared.content, ref)
+  if (!('executor' in clearedTask) || clearedTask.executor.kind != 'agent') throw new Error('Agent expected')
+  expect(clearedTask.executor.model).toBe('deepseek-flash')
+
+  const schema = authoringSchema('agent')
+  const configSchema = schema.configuration as { readonly properties?: Record<string, { readonly default?: unknown }>; readonly required?: readonly string[] }
+  expect(configSchema.properties?.model?.default).toBe('deepseek-flash')
+  expect(configSchema.required ?? []).not.toContain('model')
 })

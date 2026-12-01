@@ -1090,7 +1090,6 @@
     "code": "スクリプト実行",
     "codeHint": "Agent に JavaScript スクリプトの作成と実行を許可します。",
     "roundsHint": "ラウンド数の上限に達すると、Agent の実行は失敗します。",
-    "modelRequired": "モデルを入力してください。",
     "roundsInvalid": "1～100 の整数を入力してください。",
     "defaultPrompt": "以下の内容を要約し、要点と次に行うことを整理してください。\n\n{{input}}",
     "defaultOutputDescription": "Agent がタスクを完了して生成した最終結果。"

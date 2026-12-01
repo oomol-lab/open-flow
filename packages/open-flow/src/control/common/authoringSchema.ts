@@ -5,6 +5,7 @@ import { connectorProxyConfigSchema } from '../../connector/common/proxy.ts'
 import {
   agentToolFields,
   connectorAgentToolSchema,
+  defaultAgentModel,
   workflowAgentToolSchema,
   connectorCapabilitySchema,
   httpCapabilitySchema,
@@ -393,7 +394,7 @@ export function authoringSchema(kind?: AuthoringType) {
               },
               'agent': {
                 config: {
-                  model: 'deepseek-v4-flash',
+                  model: defaultAgentModel,
                 },
                 inputs: { orders: { kind: 'value', value: [{ orderId: 'A-1', total: 42 }] } },
                 prompt: 'Summarize {{orders}}.',

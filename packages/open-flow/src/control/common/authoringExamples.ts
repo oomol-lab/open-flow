@@ -1,6 +1,7 @@
 import type { DraftOperation } from './draftOperations.ts'
 
 import { connectorProxyConfigSchema, connectorProxyTask } from '../../connector/common/proxy.ts'
+import { defaultAgentModel } from '../../flow/common/agent.ts'
 import {
   createApproval,
   createBuiltinTrigger,
@@ -132,7 +133,7 @@ export function authoringExample(name: string): { version: 1; operations: readon
           name: 'Agent',
           inputs: [{ handle: 'input', jsonSchema: { type: 'string' }, nullable: false, value: 'Summarize the current input.' }],
           outputs: [{ handle: 'output', jsonSchema: { type: 'string' }, nullable: false }],
-          executor: { kind: 'agent', code: true, model: 'deepseek-v4-flash', prompt: '{{input}}', maxRounds: 10, tools: [] },
+          executor: { kind: 'agent', code: true, model: defaultAgentModel, prompt: '{{input}}', maxRounds: 10, tools: [] },
         },
       )
       break

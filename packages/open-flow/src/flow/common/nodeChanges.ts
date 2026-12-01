@@ -25,6 +25,7 @@ import { dequal } from 'dequal/lite'
 import { connectorProxyHasBody, connectorProxyTask } from '../../connector/common/proxy.ts'
 import { decisionTask } from '../../decision/common/decision.ts'
 import { triggerBindingIds } from '../../trigger/common/contract.ts'
+import { defaultAgentModel } from './agent.ts'
 import { isTriggerNode, applyFlowChanges, nextNodeName, normalizeNodeName } from './change.ts'
 import { codeSharedPermissionsEnabled } from './codePermissions.ts'
 import { nodeInputMappings } from './condition.ts'
@@ -221,7 +222,7 @@ export function createAgentTask(
     ],
     executor: {
       kind: 'agent',
-      model: 'deepseek-v4-flash',
+      model: defaultAgentModel,
       prompt: defaults.prompt ?? 'Summarize the following content, highlighting key points and next steps.\n\n{{input}}',
       maxRounds: 10,
       tools: [],

@@ -40,7 +40,7 @@ import { hasRetiredRef, matchesSchema } from './schema.ts'
 export { availableOutputs, graphOrder, nodeInputPorts, type FlowGraphValidationOptions } from './graph.ts'
 export { validateModules } from './modules.ts'
 export { matchesSchema, schemaValidationErrors, variableInputCompatible } from './schema.ts'
-export { agentInput, agentToolInput, agentToolSchema } from './agent.ts'
+export { agentInput, agentToolInput, agentToolSchema, defaultAgentModel, resolveAgentModel } from './agent.ts'
 export { missingEngineCapabilities, requiredEngineCapabilities } from './features.ts'
 
 export interface SemanticClosure {

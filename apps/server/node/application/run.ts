@@ -16,7 +16,7 @@ import { normalizeConnectorRuntimeInputs } from '@oomol-lab/open-flow/connector-
 import { buildConnectorProxyRequest, connectorProxyArtifactContent } from '@oomol-lab/open-flow/connector-proxy'
 import { controlErrorCode } from '@oomol-lab/open-flow/control-api'
 import { digestBytes } from '@oomol-lab/open-flow/flow-encoding'
-import { agentActions, codeActions, variableBindings } from '@oomol-lab/open-flow/flow-semantics'
+import { agentActions, codeActions, resolveAgentModel, variableBindings } from '@oomol-lab/open-flow/flow-semantics'
 import { hashIdentities, skipDuplicatesIdentities, StateError } from '@oomol-lab/open-flow/flow-state'
 import { createEventProjector } from '@oomol-lab/open-flow/run-events'
 import { findEngineContract, resolveAction } from '@oomol-lab/open-flow/runtime-contract'
@@ -571,7 +571,7 @@ export class RunExecutor {
             signal: invocation.signal,
             ...(invocation.agent == null ? {} : { resume: invocation.agent }),
           },
-          { providerId: 'gateway', modelId: executor.model, url: new URL('v1/', model.origin).href, apiKey: model.token },
+          { providerId: 'gateway', modelId: resolveAgentModel(executor.model), url: new URL('v1/', model.origin).href, apiKey: model.token },
           async (tool, input, callId, signal) => {
             if (tool.kind == 'workflow') return this.#invokeWorkflowTool(run, invocation.nodeId, invocation.jobId, callId, tool, input, signal, node.timeoutMs)
             if (connector == null) throw new ConnectorTaskError('connector.unconfigured', 'Connector is not configured for this deployment.')

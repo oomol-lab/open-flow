@@ -1599,7 +1599,7 @@ Agent uses a Managed Task with `executor.kind: "agent"`, stored directly in `nod
   "outputs": [{ "handle": "output", "nullable": false, "jsonSchema": { "type": "string" } }],
   "executor": {
     "kind": "agent",
-    "model": "deepseek-v4-flash",
+    "model": "deepseek-flash",
     "prompt": "Help the customer. Report rejected calls accurately. Write a reply to {{email}}.",
     "maxRounds": 10,
     "tools": [
