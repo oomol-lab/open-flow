@@ -1090,7 +1090,6 @@
     "code": "스크립트 실행",
     "codeHint": "Agent가 JavaScript 스크립트를 작성하고 실행하도록 허용합니다.",
     "roundsHint": "실행 횟수 제한에 도달하면 Agent 실행이 실패합니다.",
-    "modelRequired": "모델을 입력하세요.",
     "roundsInvalid": "1~100 사이의 정수를 입력하세요.",
     "defaultPrompt": "다음 내용을 요약하고 핵심 사항과 후속 작업을 정리하세요.\n\n{{input}}",
     "defaultOutputDescription": "Agent가 작업을 완료한 후 생성한 최종 결과."

@@ -1090,7 +1090,6 @@
     "code": "腳本執行",
     "codeHint": "允許 Agent 編寫並執行 JavaScript 腳本。",
     "roundsHint": "達到輪數上限後，Agent 執行失敗。",
-    "modelRequired": "請填寫模型。",
     "roundsInvalid": "請輸入 1–100 之間的整數。",
     "defaultPrompt": "總結以下內容，整理關鍵要點和待辦事項。\n\n{{input}}",
     "defaultOutputDescription": "Agent 完成任務後產生的最終結果。"

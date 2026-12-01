@@ -7,6 +7,7 @@ import { useVal } from 'use-value-enhancer'
 import { I18nProvider } from 'val-i18n-react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createInspectorSession } from '../../../../../dev/designer/inspectorSession.ts'
+import { defaultAgentModel } from '../../../../flow/common/agent.ts'
 import { applyFlowChanges, currentFlowModelVersion } from '../../../../flow/common/change.ts'
 import { createAgentTask } from '../../../../flow/common/nodeChanges.ts'
 import { AgentAdvancedSettings, AgentPrompt, AgentSettingsProvider } from './agentSettings.tsx'
@@ -80,12 +81,16 @@ it('keeps failed Agent edits retryable without an inline operation error or dupl
   expect(node?.kind === 'task' && node.definition != null && 'executor' in node.definition && node.definition.executor).toMatchObject({ model: 'retry-model' })
   expect(log.mock.calls.filter(([event]) => event === 'inspector.notice')).toEqual([['inspector.notice', { kind: 'error', message: 'Save unavailable' }]])
 })
-it('keeps invalid model feedback at the field and does not send a save request', async () => {
+it('allows clearing the model field and shows the default model placeholder', async () => {
   const save = vi.spyOn(session.store.nodes, 'saveTaskSettings')
+  const input = container.querySelector<HTMLInputElement>('#agent-model')!
+  expect(input.value).toBe(defaultAgentModel)
+  expect(input.placeholder).toBe(defaultAgentModel)
   await editModel('')
-  expect(container.querySelector<HTMLInputElement>('#agent-model')!.getAttribute('aria-invalid')).toBe('true')
-  expect(container.textContent).toContain(session.i18n.t('agent.modelRequired'))
-  expect(save).not.toHaveBeenCalled()
+  expect(input.getAttribute('aria-invalid')).toBeNull()
+  expect(save).toHaveBeenCalledTimes(1)
+  const node = session.store.$.revision.value!.node('agent')
+  expect(node?.kind === 'task' && node.definition != null && 'executor' in node.definition && node.definition.executor).toMatchObject({ model: '' })
   expect(retryButton()).toBeUndefined()
   expect(log.mock.calls.filter(([event]) => event === 'inspector.notice')).toHaveLength(0)
 })

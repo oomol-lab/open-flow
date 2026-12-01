@@ -3,6 +3,7 @@ import type { AgentInput, AgentTool, InputPortDefinition, JsonValue, ManagedTask
 import { format } from '@cfworker/json-schema'
 import { z } from 'zod'
 import { portsByHandle } from './change.ts'
+export { defaultAgentModel, resolveAgentModel } from './changeSchema.ts'
 import { checkJsonDepth } from './json.ts'
 import { matchesSchema, portsAssignable, schemaObject } from './schema.ts'
 
@@ -214,7 +215,6 @@ export function agentConfigIssues(task: ManagedTaskDefinition): readonly string[
     const input = inputs[source.input]
     return input == null || !portsAssignable(input, port)
   }
-  if (config.model.trim().length == 0) issues.push('Choose an Agent model.')
   if (!Number.isSafeInteger(config.maxRounds) || config.maxRounds < 1 || config.maxRounds > 100) issues.push('Agent maxRounds must be between 1 and 100.')
   if (typeof config.prompt != 'string') issues.push('Agent prompt must be a string template.')
   const outputs = task.outputs.filter((port) => 'handle' in port)

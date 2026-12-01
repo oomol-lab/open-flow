@@ -1090,7 +1090,6 @@
     "code": "Script execution",
     "codeHint": "Allow the Agent to write and run JavaScript scripts.",
     "roundsHint": "The Agent fails when the round limit is reached.",
-    "modelRequired": "Choose an Agent model.",
     "roundsInvalid": "Enter a whole number between 1 and 100.",
     "defaultPrompt": "Summarize the following content, highlighting key points and next steps.\n\n{{input}}",
     "defaultOutputDescription": "The final result produced by the Agent."

@@ -6,8 +6,9 @@ import { currentFlowModelVersion } from '@oomol-lab/open-flow/flow-change'
 import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { runFlow, decodeFlowRunCheckpoint } from '../src/execution/common/scheduler.ts'
-import { agentConfigIssues, agentToolInput, agentToolSchema } from '../src/flow/common/agent.ts'
+import { agentConfigIssues, agentToolInput, agentToolSchema, defaultAgentModel, resolveAgentModel } from '../src/flow/common/agent.ts'
 import { applyFlowChanges, decodeChangeOperations } from '../src/flow/common/change.ts'
+import { decodeRevisionContent } from '../src/flow/common/changeSchema.ts'
 import { decodeRevision, digestBytes, encodeRevision } from '../src/flow/common/encoding.ts'
 import { matchesSchema } from '../src/flow/common/schema.ts'
 import { prepareFlow } from '../src/flow/common/semantics.ts'
@@ -545,4 +546,38 @@ it('round trips code capability and permits an Agent without Connector tools', (
   const value = revision(enabled)
   expect(decodeRevision(encodeRevision(value))).toEqual(value)
   expect(agentConfigIssues(task([{ ...tool, name: 'run_code' }])).join(' ')).toContain('reserved')
+})
+
+it('defaults omitted or blank Agent model to deepseek-flash', () => {
+  expect(defaultAgentModel).toBe('deepseek-flash')
+  expect(resolveAgentModel(undefined)).toBe('deepseek-flash')
+  expect(resolveAgentModel('')).toBe('deepseek-flash')
+  expect(resolveAgentModel('   ')).toBe('deepseek-flash')
+  expect(resolveAgentModel(' custom-model ')).toBe('custom-model')
+
+  const base = task([])
+  if (base.executor.kind != 'agent') throw new Error('Expected Agent.')
+  expect(agentConfigIssues({ ...base, executor: { ...base.executor, model: '' } })).toEqual([])
+  expect(agentConfigIssues({ ...base, executor: { ...base.executor, model: '   ' } })).toEqual([])
+
+  const { model: _omitted, ...executorWithoutModel } = base.executor
+  const decoded = decodeRevisionContent({
+    modelVersion: currentFlowModelVersion,
+    modules: {},
+    document: {
+      bindings: {},
+      graph: {
+        nodes: {
+          agent: {
+            kind: 'task',
+            inputs: {},
+            task: { ...base, executor: executorWithoutModel },
+          },
+        },
+        edges: [],
+      },
+    },
+  })
+  const node = decoded.document.graph.nodes.agent
+  expect(node?.kind == 'task' && 'executor' in node.task && node.task.executor.kind == 'agent' ? node.task.executor.model : undefined).toBe('deepseek-flash')
 })

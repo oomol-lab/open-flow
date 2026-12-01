@@ -1090,7 +1090,6 @@
     "code": "Exécution de scripts",
     "codeHint": "Autoriser l’Agent à écrire et exécuter des scripts JavaScript.",
     "roundsHint": "L’agent échoue lorsque la limite de cycles est atteinte.",
-    "modelRequired": "Choisissez un modèle.",
     "roundsInvalid": "Saisissez un entier entre 1 et 100.",
     "defaultPrompt": "Résumez le contenu suivant en soulignant les points clés et les prochaines étapes.\n\n{{input}}",
     "defaultOutputDescription": "Le résultat final produit par l’Agent."

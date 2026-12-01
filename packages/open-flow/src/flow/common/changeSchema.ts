@@ -18,6 +18,12 @@ import { webhookMethods } from './webhookMethod.ts'
 import { webhookResponseTimeout } from './webhookResponse.ts'
 
 export const currentFlowModelVersion = 16
+export const defaultAgentModel = 'deepseek-flash'
+
+export function resolveAgentModel(model: string | undefined): string {
+  const trimmed = model?.trim()
+  return trimmed ? trimmed : defaultAgentModel
+}
 const text = z.string()
 const actionConnection = text.describe(
   'Account selection: omit while unconfigured; use an account ID to select it; use "" to explicitly defer configuration. Deferred Actions fail if called; deferred Agent tools are excluded from the callable tool set. Not supported by Triggers.',
@@ -117,7 +123,7 @@ const managedFields = z.object({
     z.object({
       kind: z.literal('agent'),
       code: z.boolean().optional(),
-      model: text,
+      model: text.default(defaultAgentModel),
       prompt: text,
       maxRounds: z.number(),
       tools: z.array(z.union([workflowAgentToolSchema, connectorAgentToolSchema])),
