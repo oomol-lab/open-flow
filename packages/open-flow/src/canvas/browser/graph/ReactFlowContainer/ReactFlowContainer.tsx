@@ -195,6 +195,7 @@ export interface ReactFlowContainerProps {
   layoutMotion?: boolean
   layoutRequest?: number
   dottedBackground?: boolean
+  showControls?: boolean
   toolbar?: React.ReactNode
   children?: React.ReactNode
 }
@@ -801,25 +802,27 @@ const ReactFlowContainerInner = (props: ReactFlowContainerProps) => {
               changingDirection={props.changingDirection}
             />
           )}
-          <FlowControls
-            editable={props.editable}
-            onRequestAddNode={props.onRequestAddNode}
-            cornerTools={props.cornerTools}
-            cornerLeading={props.cornerLeading}
-            topLeftTools={props.topLeftTools}
-            bottomRightTools={props.bottomRightTools}
-            toolbar={props.toolbar}
-            miniMapExpanded$={props.miniMapExpanded$}
-            interactiveMode$={props.interactiveMode$}
-            direction={props.direction}
-            changingDirection={props.changingDirection}
-            onChangeDirection={props.onChangeDirection}
-            layoutMotion={props.layoutMotion}
-            onBeforeFitView={onBeforeFitView}
-            onRelayout={props.onRelayout ? relayoutAndFitView : undefined}
-            onFitView={props.onFitView}
-            dottedBackground={props.dottedBackground}
-          />
+          {props.showControls !== false && (
+            <FlowControls
+              editable={props.editable}
+              onRequestAddNode={props.onRequestAddNode}
+              cornerTools={props.cornerTools}
+              cornerLeading={props.cornerLeading}
+              topLeftTools={props.topLeftTools}
+              bottomRightTools={props.bottomRightTools}
+              toolbar={props.toolbar}
+              miniMapExpanded$={props.miniMapExpanded$}
+              interactiveMode$={props.interactiveMode$}
+              direction={props.direction}
+              changingDirection={props.changingDirection}
+              onChangeDirection={props.onChangeDirection}
+              layoutMotion={props.layoutMotion}
+              onBeforeFitView={onBeforeFitView}
+              onRelayout={props.onRelayout ? relayoutAndFitView : undefined}
+              onFitView={props.onFitView}
+              dottedBackground={props.dottedBackground}
+            />
+          )}
           <HelperLines horizontal={helperLineHorizontal} vertical={helperLineVertical} />
           {props.children}
           <ViewportPortal>

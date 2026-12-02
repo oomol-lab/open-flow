@@ -12,7 +12,7 @@ import { inputValues } from '../../../flow/common/inputValue.ts'
 import { triggerDefinitions } from '../../../trigger/providers/definitions.ts'
 import { localizeTrigger } from '../../../trigger/providers/localization.ts'
 import { savedPositions, setCanvasLayout } from './canvasPresentation.ts'
-import { OpenFlowPreview } from './openFlowPreview.tsx'
+import { OpenFlowPreview, useOpenFlowPreview } from './openFlowPreview.tsx'
 
 const boundary = vi.hoisted(() => ({ props: undefined as FlowCanvasProps | undefined, stores: new Set<CanvasStore>() }))
 vi.mock('../../../canvas/browser/graph/FlowCanvas/FlowCanvas.tsx', () => ({
@@ -454,4 +454,32 @@ it('keeps user selection across default and canvas flag changes and reapplies de
   view.rerender(<OpenFlowPreview key="next" {...props} defaultSelectedNodeIds={['note']} />)
   expect(boundary.props!.flowCanvasStore).not.toBe(store)
   expect(selectedIds(boundary.props!.flowCanvasStore)).toEqual(['note'])
+})
+
+it('supports showControls={false} and imperative controller runState + viewport updates', async () => {
+  let capturedController: ReturnType<typeof useOpenFlowPreview> | undefined
+  function ControlledPreview() {
+    const controller = useOpenFlowPreview()
+    capturedController = controller
+    return <OpenFlowPreview {...previewProps({ showControls: false, controller })} />
+  }
+  render(<ControlledPreview />)
+  await vi.waitFor(() => expect(boundary.props).toBeDefined(), { timeout: 10_000 })
+
+  expect(boundary.props!.showControls).toBe(false)
+  expect(boundary.props!.cornerTools).toBeUndefined()
+  expect(boundary.props!.toolbar).toBeUndefined()
+
+  const store = boundary.props!.flowCanvasStore
+  await act(async () => {
+    capturedController!.setRunState({
+      runStatus: 'running',
+      nodes: { start: { status: 'success', releasedHandles: ['out'] } },
+    })
+    capturedController!.setViewport({ x: 120, y: -40, zoom: 1.25 })
+  })
+
+  const start = [...store.$.nodes.values()].find((node) => node.nodeId === 'start')!
+  expect(start.content$.value.run).toMatchObject({ status: 'success', releasedHandles: ['out'] })
+  expect(store.$$.viewport.value).toEqual({ x: 120, y: -40, zoom: 1.25 })
 })

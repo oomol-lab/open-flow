@@ -33,48 +33,58 @@ multi-entry workflows, evaluate each reachable entry path independently.
 
 ## Choose a representation
 
-| Source behavior                                       | Open Flow building blocks                                      | What determines a good fit                                                     |
-| ----------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Scheduled, webhook, form or provider event            | `cron`, `webhook` (with `options.form`), `poll`, `integration` | Schedule/timezone, event payload, auth, delivery and response behavior.        |
-| Synchronous webhook response                          | `webhook-response` or Webhook `options.responseBody`           | HTTP status code, headers, body/artifact format and response timeout.          |
-| Provider read or write                                | `connector`, or `connector-proxy` for unlisted endpoints       | Exact operation, input/output shape, account, response format and call count.  |
-| Document, PDF, OCR or file processing                 | Dedicated document/OCR `connector` (or `agent` if multimodal)  | Supported file/URL/Artifact input; avoid manual binary parsing in `code`.      |
-| Field shaping, filtering, aggregation, join or paging | `code` with named inputs/outputs (and `config.capabilities`)   | Explicit collection representation, ordering, keys, paging and empty inputs.   |
-| IF or Switch                                          | `condition` and named execution branches                       | Predicate, first/all matches, fallback route and data sent onward.             |
-| Fixed-duration pause                                  | `delay` (`inputs.durationMs`)                                  | Duration under server limit; do not use `wait` for a plain timed pause.        |
-| Human response or durable pause                       | `wait` (manual or `autoContinue`) or `approval`                | Who resumes it, payload, timing, notification and external response lifecycle. |
-| Deduplication across runs                             | `skip-duplicates`                                              | Scalar or dot-path identity fields; history commits only on Run success.       |
-| AI generation, summarization, extraction or tool use  | `agent` (preferred default), or `llm` for explicit templates   | Supported model, `resultSchema`, tool permissions and state lifetime.          |
-| AI classification or routing judgment                 | `decision` (paired with `condition` to branch execution)       | Named questions, answer objects and downstream branching logic.                |
-| Single HTTP request or documented API                 | `http-request` (including `binary`/`multipart`), or `openapi`  | Method, parameters, auth, file/artifact handling, response and error policy.   |
-| Sub-workflow or isolated per-item worker              | `workflow`, or `code` with `workflow` capability               | Published Live interface, per-item isolation and retry boundaries.             |
-| Failure handling                                      | Node `retry` / `onError: "error"`, or `error` Trigger          | Local recovery vs automatic Run failure of a published upstream Flow.          |
+| Source behavior                                       | Open Flow building blocks                                      | What determines a good fit                                                         |
+| ----------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Scheduled, webhook, form or provider event            | `cron`, `webhook` (with `options.form`), `poll`, `integration` | Schedule/timezone, event payload, auth, delivery and response behavior.            |
+| Synchronous webhook response                          | `webhook-response` or Webhook `options.responseBody`           | HTTP status code, headers, body/artifact format and response timeout.              |
+| Provider read or write                                | `connector`, or `connector-proxy` for unlisted endpoints       | Exact operation, input/output shape, account, response format and call count.      |
+| Document, PDF, OCR or file processing                 | Dedicated document/OCR `connector` (or `agent` if multimodal)  | Supported file/URL/Artifact input; avoid manual binary parsing in `code`.          |
+| Field shaping, filtering, aggregation, join or paging | `code` with named inputs/outputs (and `config.capabilities`)   | Explicit collection representation, ordering, keys, paging and empty inputs.       |
+| IF or Switch                                          | `condition` and named execution branches                       | Predicate, first/all matches, fallback route and data sent onward.                 |
+| Fixed-duration pause                                  | `delay` (`inputs.durationMs`)                                  | Duration under server limit; do not use `wait` for a plain timed pause.            |
+| Human response or durable pause                       | `wait` (manual or `autoContinue`) or `approval`                | Who resumes it, payload, timing, notification and external response lifecycle.     |
+| Deduplication across runs                             | `skip-duplicates`                                              | Scalar or dot-path identity fields; history commits only on Run success.           |
+| AI generation, summarization, extraction or tool use  | `agent` (preferred default), or `llm` only if needed           | Leave `model` empty (`""`) by default; `resultSchema`, tool permissions and state. |
+| AI classification or routing judgment                 | `decision` (paired with `condition` to branch execution)       | Named questions, answer objects and downstream branching logic.                    |
+| Single HTTP request or documented API                 | `http-request` (including `binary`/`multipart`), or `openapi`  | Method, parameters, auth, file/artifact handling, response and error policy.       |
+| Sub-workflow or isolated per-item worker              | `workflow`, or `code` with `workflow` capability               | Published Live interface, per-item isolation and retry boundaries.                 |
+| Failure handling                                      | Node `retry` / `onError: "error"`, or `error` Trigger          | Local recovery vs automatic Run failure of a published upstream Flow.              |
 
 Follow a strict discovery and selection order:
 
 1. **Discover first.** Query `trigger search`, `connector search` and
    `schema TYPE` for the actual deployment before designing the graph. A node's
    name alone does not establish equivalence, and provider operations often
-   differ even for the same service.
+   differ even for the same service. When the service is unknown or lacks a
+   match, search by business object or action (such as `list documents`,
+   `send email` or `append rows`); reads and writes may use different
+   Connectors for the same underlying data.
 2. **Prefer native Triggers, AI nodes and formal Connectors.** Match native
    Triggers and formal Connector Actions first. For document and file processing
    (such as PDF text extraction, invoice/OCR parsing or format conversion),
    search the Connector catalog for a dedicated document/OCR provider instead of
    trying to implement binary file parsing manually in `code` (third-party npm
    packages are unavailable in `code`). For AI tasks without a specific
-   requirement for a particular external provider, prefer native `agent` (AI
-   Agent) and `decision` (AI Decision) nodes over vendor-specific AI Connectors
-   or raw HTTP calls. For read-only public social media data collection, search,
-   monitoring or research (distinct from authenticated account management or
-   posting/commenting writes), prefer dedicated data Connectors such as TikHub
-   or AIsa when available in the deployment catalog.
+   requirement for a particular external provider or model, prefer native
+   `agent` (AI Agent) and `decision` (AI Decision) nodes over vendor-specific AI
+   Connectors or raw HTTP calls, and leave `agent` `model` empty (`""`) so the
+   platform default applies. For read-only public social media data collection,
+   search, monitoring or research (distinct from authenticated account
+   management or posting/commenting writes), prefer dedicated data Connectors
+   such as TikHub (`tikhub.invoke_endpoint` with OpenAPI-verified paths and
+   parameters for deterministic nodes, or `tikhub.discover_endpoints` +
+   `tikhub.invoke_endpoint` tools for `agent` nodes) or AIsa when available;
+   do not fall back to unauthenticated `http-request` scraping or read-only
+   native social OAuth connectors. Reserve native social connectors for
+   posting, commenting, replying or reading private account resources.
 3. **Use `connector-proxy` before raw HTTP.** When the service has an
    authenticated Connector but lacks the specific Action, prefer
    `connector-proxy` over manual auth wiring.
 4. **Use `http-request` / `openapi`, then Code `context.fetch`.** Prefer
    `http-request` for a single call without transformation (or `openapi` when a
-   real spec exists). Use `code` with `config.capabilities` HTTP hosts and
-   `context.fetch` when transformation, looping or pagination is required.
+   real spec exists). Use `code` with `config.capabilities` HTTP hosts scoped
+   only to the required domains and methods and `context.fetch` when
+   transformation, looping or pagination is required.
 5. **No fake triggers or cross-platform relays.** Never wrap a natively
    triggerable provider event in a generic `webhook`, and never relay execution
    back to n8n or another orchestrator to paper over a missing step.
@@ -128,10 +138,28 @@ Flow has no implicit n8n binary store. Pass files through Run Artifacts
 `"multipart"`, `connector-proxy` with `responseFormat: "artifact"`,
 `webhook-response` with `bodyFormat: "artifact"`, or `context.artifact`), file
 references or download URLs instead of stuffing large base64 payloads into Code
-(`context.fetch` request and response bodies are limited to 1 MiB). When the
-source extracts text from PDFs/invoices, runs OCR, or converts files, search for
-a dedicated document/OCR Connector to handle the file rather than attempting
-low-level binary parsing in Code.
+(`context.fetch` request and response bodies are limited to 1 MiB). If a target
+Action only accepts base64, keep passing references/Artifacts/URLs between
+upstream nodes and encode to base64 only at the final step while respecting
+runtime size bounds. When the source extracts text from PDFs/invoices, runs OCR,
+or converts files, search for a dedicated document/OCR Connector to handle the
+file rather than attempting low-level binary parsing in Code.
+
+### Data reads, execution state and business records
+
+- **Reading existing business data:** When direct database access is
+  unavailable, check application Connectors, official APIs or reporting
+  endpoints for the same data before inventing a disconnected sheet or table;
+  verify filters, pagination and account visibility.
+- **Workflow execution state:** Prefer native Open Flow `State` over external
+  tables for cross-run cursors, processed IDs, short-lived correlation and write
+  receipts. Use `context.state.insert` for atomic concurrent claims, update
+  state after confirmed external writes, and keep uncertain writes pending
+  rather than blindly replaying them.
+- **Human-facing business records:** Keep the original business system when
+  users view, edit or audit records there. If substituting Google Sheets,
+  Airtable or Baserow, distinguish append-only history from keyed lookup/upsert,
+  and verify whether uniqueness, concurrent updates or transactions matter.
 
 ### Expression examples
 
@@ -211,16 +239,19 @@ list action would need to reproduce explicitly (for example with
 
 ## Models, delays and stateful interactions
 
-For AI tasks without a specific requirement for a particular external provider,
-prefer native `agent` (AI Agent) for generation, extraction, summarization or
-tool use, and `decision` (AI Decision) for classification or judgment questions
-(paired with `condition` when the answer controls execution). Use `llm` when
-explicit message templates or conversation history are needed; the
-[structured result example](flow-authoring.md#request-structured-model-output)
-shows a message template, a bound input and `resultSchema`. Check currently
-supported deployment models, and validate critical fields before side effects —
-`resultSchema` alone does not reproduce an arbitrary parser's retry or repair
-policy.
+For AI tasks without a specific requirement for a particular external provider
+or model (such as multi-model comparison, fine-tuning or specific
+vision/multimodal APIs), prefer native `agent` (AI Agent) for generation,
+extraction, summarization or tool use, and `decision` (AI Decision) for
+classification or judgment questions (paired with `condition` when the answer
+controls execution). Leave `agent` `model` empty (`""`) so the platform default
+model applies, and do not hardcode specific model IDs or placeholder model IDs.
+Use `llm` only when explicit multi-turn message templates or node-level `retry` /
+`onError: "error"` semantics (not currently supported on `agent`) are required;
+the [structured result example](flow-authoring.md#request-structured-model-output)
+shows a message template, a bound input and `resultSchema`. Validate critical
+fields before side effects — `resultSchema` alone does not reproduce an
+arbitrary parser's retry or repair policy.
 
 Agent tools (`connector` and `workflow`), memory, retrievers and vector stores
 affect both available actions and state lifetime. Inspect runtime tool limits

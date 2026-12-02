@@ -112,6 +112,18 @@ class RFCommandImpl implements RFCommand {
     focusNodes(this.nodes.size, rf, nodes, options)
   }
 
+  public setViewport(
+    rf: ReactFlowInstance,
+    viewport: { readonly x: number; readonly y: number; readonly zoom: number },
+    options: { duration?: number } = { duration: 0 },
+  ): void {
+    void rf.setViewport(viewport, options)
+  }
+
+  public fitView(rf: ReactFlowInstance, options: { padding?: number; maxZoom?: number; duration?: number } = { padding: 0.15, maxZoom: 1, duration: 0 }): void {
+    if (rf.getNodes().length > 0) void rf.fitView(options)
+  }
+
   //#endregion
 }
 

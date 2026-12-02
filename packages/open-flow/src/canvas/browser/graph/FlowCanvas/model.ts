@@ -289,6 +289,8 @@ export interface FlowCanvasViewProps {
   readonly onInspectSelection?: () => void
   /** Whether the selection property panel is open. */
   readonly inspectorOpen?: boolean
+  readonly showControls?: boolean
+  readonly onCanvasStore?: (store: import('../../stores/canvas/canvas.store.ts').CanvasStore | null) => void
   readonly selectedNodeIds: readonly string[]
 }
 

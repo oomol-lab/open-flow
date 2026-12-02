@@ -123,7 +123,11 @@ export function FlowCanvasView(props: FlowCanvasViewProps): ReactElement {
     const previous = previousStore.current
     previousStore.current = store
     if (previous !== store) previous.dispose()
-    return store.cancelPendingDeletions
+    propsRef.current.onCanvasStore?.(store)
+    return () => {
+      store.cancelPendingDeletions()
+      propsRef.current.onCanvasStore?.(null)
+    }
   }, [store])
   useLayoutEffect(() => store.setCallbacks(callbacksFromProps(props)))
   useLayoutEffect(() => {
@@ -158,6 +162,7 @@ export function FlowCanvasView(props: FlowCanvasViewProps): ReactElement {
       className={props.className}
       dark={props.dark ?? false}
       dottedBackground={props.dottedBackground}
+      showControls={props.showControls}
       fitView={props.fitView ?? false}
       nodesDraggable={props.nodesDraggable ?? props.editable}
       flowCanvasStore={store}

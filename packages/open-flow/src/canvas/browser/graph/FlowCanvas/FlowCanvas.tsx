@@ -29,6 +29,7 @@ export interface FlowCanvasProps {
   flowCanvasStore: CanvasStore
   dark: boolean
   dottedBackground?: boolean
+  showControls?: boolean
   nodesDraggable?: boolean
   fitView?: boolean
   layoutMotion?: boolean
@@ -60,6 +61,7 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
   toolbar,
   dark,
   dottedBackground,
+  showControls,
   fitView,
   nodesDraggable,
   layoutMotion,
@@ -102,6 +104,7 @@ export const FlowCanvas: React.FC<FlowCanvasProps> = ({
               i18n={flowCanvasStore.i18n}
               dark={dark}
               dottedBackground={dottedBackground ?? editable}
+              showControls={showControls}
               fitView={fitView ?? !editable}
               fitViewOptions={fitViewOptions}
               layoutMotion={layoutMotion}

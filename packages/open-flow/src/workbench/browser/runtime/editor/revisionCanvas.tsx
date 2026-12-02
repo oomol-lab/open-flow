@@ -1,14 +1,16 @@
 import type { AppCatalogResponse } from '@oomol-lab/resource-cache/oomol'
 import type { FlowCanvasViewProps } from '../../../../canvas/browser/graph/FlowCanvas/model.ts'
+import type { CanvasStore } from '../../../../canvas/browser/stores/canvas/canvas.store.ts'
 import type { CanvasDirection } from '../../../../canvas/common/direction.ts'
 import type { TriggerDisplay } from '../../../../trigger/providers/localization.ts'
 import type { ConnectorProvider, Draft, Presentation } from '../api.ts'
 import type { WorkbenchTheme } from '../contract.ts'
+import type { OpenFlowPreviewController, OpenFlowPreviewLayoutSnapshot, OpenFlowPreviewNodeRect, OpenFlowPreviewRunState } from '../openFlowPreview.tsx'
 import type { RevisionCanvasChange, RevisionCanvasSession } from './revisionCanvasSession.ts'
 
 import { loadJson } from '@oomol-lab/resource-cache'
 import { decodeAppCatalogResponse, getAppCatalogCache } from '@oomol-lab/resource-cache/oomol'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLang, useTranslate } from 'val-i18n-react'
 import { FlowCanvasView } from '../../../../canvas/browser/graph/FlowCanvas/FlowCanvasView.tsx'
 import { CanvasNodeIcon } from '../../../../canvas/browser/graph/Nodes/components/CanvasNodeIcon.tsx'
@@ -16,6 +18,7 @@ import { canvasDirection } from '../../../../canvas/common/direction.ts'
 import { resolveUiLanguage } from '../../../../localization/common/languages.ts'
 import { localizeTrigger } from '../../../../trigger/providers/localization.ts'
 import { Button } from '../../../../ui/browser/button.tsx'
+import { attachOpenFlowPreviewController } from '../openFlowPreviewController.ts'
 import { revisionView } from '../revisionView.ts'
 import { provider } from '../stores/proxyCatalog.ts'
 import { designerGraph } from '../workspace.ts'
@@ -40,6 +43,9 @@ export function RevisionCanvas({
   defaultSelectedNodeIds,
   nodesDraggable = true,
   layoutMotion,
+  showControls = true,
+  controller,
+  onReady,
   label,
   background = 'striped',
   showHeader = true,
@@ -47,6 +53,9 @@ export function RevisionCanvas({
   readonly label?: string
   readonly background?: 'dotted' | 'striped' | 'none'
   readonly showHeader?: boolean
+  readonly showControls?: boolean
+  readonly controller?: OpenFlowPreviewController
+  readonly onReady?: (layout: OpenFlowPreviewLayoutSnapshot) => void
   readonly draft: Draft
   readonly presentation: Presentation | null
   readonly theme: WorkbenchTheme
@@ -66,6 +75,8 @@ export function RevisionCanvas({
   const graphId = 'flow'
   const [sessions, setSessions] = useState<RevisionCanvasSession>({})
   const [inspectorOpen, setInspectorOpen] = useState(defaultInspectorOpen)
+  const [runState, setRunState] = useState<OpenFlowPreviewRunState | null>(null)
+  const [canvasStore, setCanvasStore] = useState<CanvasStore | null>(null)
   const [focus, setFocus] = useState<FlowCanvasViewProps['focusNodeRequest']>()
   const [catalog, setCatalog] = useState<{ language: string; providers: Readonly<Record<string, ConnectorProvider>> }>()
   const [triggerCopy, setTriggerCopy] = useState<{ revision: typeof revision; language: string; display: Readonly<Record<string, TriggerDisplay>> }>()
@@ -89,7 +100,7 @@ export function RevisionCanvas({
   const needsProviders = revision.connectorProviderIds.size > 0
   useEffect(() => {
     if (!needsProviders) return
-    const controller = new AbortController()
+    const abortController = new AbortController()
     const cache = getAppCatalogCache({
       locale: language.toLowerCase(),
       schemaVersion: 1,
@@ -102,7 +113,7 @@ export function RevisionCanvas({
         }),
     })
     const publish = (response: AppCatalogResponse) => {
-      if (controller.signal.aborted) return
+      if (abortController.signal.aborted) return
       setCatalog({
         language,
         providers: Object.fromEntries(response.data.map((app) => [app.service, provider(app, response.meta.iconSprite)])),
@@ -112,12 +123,12 @@ export function RevisionCanvas({
       try {
         const cached = await cache.peek(undefined)
         if (cached) publish(cached.data)
-        publish(await cache.get(undefined, { signal: controller.signal }))
+        publish(await cache.get(undefined, { signal: abortController.signal }))
       } catch (error) {
-        if (!controller.signal.aborted) console.warn('Could not load Preview Provider metadata.', error)
+        if (!abortController.signal.aborted) console.warn('Could not load Preview Provider metadata.', error)
       }
     })()
-    return () => controller.abort()
+    return () => abortController.abort()
   }, [language, needsProviders])
   const providerMetadata = catalog?.language === language ? catalog.providers : undefined
   const baseline = useMemo(
@@ -133,15 +144,93 @@ export function RevisionCanvas({
   const model = useMemo(
     () => ({
       ...baseline,
+      runStatus: runState?.runStatus ?? baseline.runStatus,
       direction: session?.direction ?? session?.initialLayout?.direction ?? baseline.direction,
       viewport: session?.viewport ?? baseline.viewport,
-      nodes: baseline.nodes.map((node) => ({
-        ...node,
-        position: session?.positions?.[node.id] ?? session?.initialLayout?.positions[node.id] ?? node.position,
-      })),
+      nodes: baseline.nodes.map((node) => {
+        const position = session?.positions?.[node.id] ?? session?.initialLayout?.positions[node.id] ?? node.position
+        const nodeRun = node.kind === 'comment' ? undefined : runState?.nodes?.[node.id]
+        if (node.kind === 'comment' || nodeRun == null) {
+          return { ...node, position }
+        }
+        return {
+          ...node,
+          position,
+          run: {
+            ...node.run,
+            status: nodeRun.status,
+            ...(nodeRun.releasedHandles == null ? {} : { releasedHandles: nodeRun.releasedHandles }),
+          },
+        }
+      }),
     }),
-    [baseline, session],
+    [baseline, session, runState],
   )
+  const modelRef = useRef(model)
+  modelRef.current = model
+  const onReadyRef = useRef(onReady)
+  onReadyRef.current = onReady
+
+  const getLayout = useCallback((): OpenFlowPreviewLayoutSnapshot | null => {
+    if (!canvasStore) return null
+    const rfNodes = canvasStore.$.rfNodes.value
+    const semanticNodes: OpenFlowPreviewNodeRect[] = []
+    for (const rfNode of rfNodes) {
+      const nodeStore = rfNode.data?.store
+      if (!nodeStore || !('content$' in nodeStore)) continue
+      const width = rfNode.measured?.width ?? 0
+      const height = rfNode.measured?.height ?? 0
+      if (width <= 0 || height <= 0) return null
+      const content = nodeStore.content$.value
+      semanticNodes.push({
+        id: nodeStore.nodeId,
+        rfNodeId: rfNode.id,
+        title: content.title,
+        description: content.description,
+        x: rfNode.position.x,
+        y: rfNode.position.y,
+        width,
+        height,
+      })
+    }
+    return {
+      nodes: semanticNodes,
+      edges: modelRef.current.edges,
+      viewport: canvasStore.$$.viewport.value ?? modelRef.current.viewport,
+    }
+  }, [canvasStore])
+
+  useEffect(() => {
+    if (!canvasStore) return
+    return attachOpenFlowPreviewController(controller, {
+      setViewport: (viewport) => {
+        canvasStore.rfCommand.send('setViewport', viewport, { duration: 0 })
+        canvasStore.$$.viewport.set(viewport)
+      },
+      fitView: (padding) => {
+        canvasStore.rfCommand.send('fitView', { padding: padding ?? 0.15, maxZoom: 1, duration: 0 })
+      },
+      getLayout,
+      setRunState,
+    })
+  }, [controller, canvasStore, getLayout])
+
+  const readyFiredForDraft = useRef<Draft | null>(null)
+  useEffect(() => {
+    if (!canvasStore || needsInitialLayout || readyFiredForDraft.current === draft) return
+    const tryNotify = () => {
+      const layout = getLayout()
+      if (!layout) return false
+      readyFiredForDraft.current = draft
+      onReadyRef.current?.(layout)
+      return true
+    }
+    if (tryNotify()) return
+    const dispose = canvasStore.$.rfNodes.reaction(() => {
+      if (tryNotify()) dispose()
+    })
+    return dispose
+  }, [canvasStore, needsInitialLayout, draft, getLayout])
   const layoutChanged =
     model.direction !== (session?.initialLayout?.direction ?? baseline.direction) ||
     baseline.nodes.some((node) => {
@@ -188,8 +277,10 @@ export function RevisionCanvas({
             model={model}
             editable={false}
             dottedBackground={background === 'dotted'}
+            showControls={showControls}
             nodesDraggable={nodesDraggable}
             layoutMotion={layoutMotion}
+            onCanvasStore={setCanvasStore}
             fitView={session?.viewport == null}
             className={background === 'striped' ? 'open-flow-canvas-locked' : undefined}
             dark={theme === 'dark'}
@@ -219,14 +310,16 @@ export function RevisionCanvas({
             onSelectionChange={setSelected}
             onInspectSelection={() => setInspectorOpen((open) => !open)}
             inspectorOpen={inspectorOpen}
-            toolbar={showHeader ? undefined : restoreLayout}
+            toolbar={showHeader || !showControls ? undefined : restoreLayout}
             cornerTools={
-              <WorkbenchInspectorToggle
-                label={t('designer.toggleInspector')}
-                open={inspectorOpen}
-                disabled={false}
-                onToggle={() => setInspectorOpen((open) => !open)}
-              />
+              showControls ? (
+                <WorkbenchInspectorToggle
+                  label={t('designer.toggleInspector')}
+                  open={inspectorOpen}
+                  disabled={false}
+                  onToggle={() => setInspectorOpen((open) => !open)}
+                />
+              ) : undefined
             }
           />
           {model.nodes.length === 0 && <p className="revision-viewer-empty">{t('inspector.emptyOutline')}</p>}
