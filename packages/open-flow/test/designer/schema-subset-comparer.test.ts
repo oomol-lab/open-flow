@@ -20,6 +20,20 @@ function compare(info1: CompareSchemaInfo, info2: CompareSchemaInfo): { isSubset
 }
 
 describe('json-subset-comparer', () => {
+  describe('numeric lower bounds', () => {
+    it.each([
+      { minimum: 1, exclusiveMinimum: 5, otherMinimum: 4 },
+      { minimum: 5, exclusiveMinimum: 1, otherMinimum: 4 },
+      { minimum: 5, exclusiveMinimum: 5, otherMinimum: 5 },
+    ])('uses the stricter of minimum $minimum and exclusiveMinimum $exclusiveMinimum', ({ minimum, exclusiveMinimum, otherMinimum }) => {
+      const bounded = { schema: { type: 'number', minimum, exclusiveMinimum } }
+      const wider = { schema: { type: 'number', minimum: otherMinimum } }
+
+      expect(compare(bounded, wider).isSubset).toBe(true)
+      expect(compare(wider, bounded).isSubset).toBe(false)
+    })
+  })
+
   describe('bin', () => {
     it('should return true if both are bin', () => {
       expect(

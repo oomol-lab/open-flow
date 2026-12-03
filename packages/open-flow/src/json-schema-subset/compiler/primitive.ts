@@ -74,9 +74,9 @@ function compileNumericSchema<E>(context: Context<E>, schema: PrimitiveInputSche
     if (minimum === exclusiveMinimum) {
       delete compiledSchema.minimum
     } else if (minimum < exclusiveMinimum) {
-      delete compiledSchema.exclusiveMinimum
-    } else if (minimum > exclusiveMinimum) {
       delete compiledSchema.minimum
+    } else if (minimum > exclusiveMinimum) {
+      delete compiledSchema.exclusiveMinimum
     }
   }
   const { multipleOf } = compiledSchema
