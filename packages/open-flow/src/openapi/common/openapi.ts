@@ -219,7 +219,9 @@ function schema(doc: ObjectValue, schemaValue: JsonValue): JsonValue {
   if (typeof converted == 'object' && converted != null && typeof object(converted).$ref == 'string') {
     const id = String(object(converted).$ref).slice('#/$defs/'.length)
     const { $ref: _ref, ...siblings } = object(converted)
-    converted = { ...object(defs[id]), ...siblings }
+    const target = defs[id]
+    if (target === false) return false
+    converted = target === true ? siblings : { ...object(target), ...siblings }
   }
   if (typeof converted == 'boolean') return converted
   return { $schema: 'https://json-schema.org/draft/2020-12/schema', ...object(converted), ...(Object.keys(defs).length ? { $defs: defs } : {}) }

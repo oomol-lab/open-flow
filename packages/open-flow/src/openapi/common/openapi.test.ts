@@ -150,6 +150,25 @@ it.each([
   expect(() => buildRequest(selected, { body: 5 })).toThrow('A request input does not match its schema.')
 })
 
+it.each([true, false])('validates a request body against a reference to %s', (allowed) => {
+  const documentValue = {
+    openapi: '3.1.0',
+    components: { schemas: { Body: allowed } },
+    paths: {
+      '/items': {
+        post: {
+          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/Body' } } } },
+          responses: { '204': { description: 'empty' } },
+        },
+      },
+    },
+  }
+  const selected = selectOperation(documentValue, 'https://service.example/spec', '/items', 'post')
+  const body = { value: true }
+  if (allowed) expect(buildRequest(selected, { body }).init.body).toBe(JSON.stringify(body))
+  else expect(() => buildRequest(selected, { body })).toThrow('A request input does not match its schema.')
+})
+
 it('supports boolean schemas, vendor JSON media and schema defaults behind references', () => {
   const documentValue = {
     openapi: '3.1.0',
