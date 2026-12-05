@@ -4,6 +4,7 @@ import type { ExpressionResult } from '../../expression/index.ts'
 import { swap, ExpressionAny } from '../../expression/index.ts'
 import { calculateFloat, calculateFloatAndInteger } from './float.ts'
 import { calculateInteger } from './integer.ts'
+import { isUnitDividingIntegerMultiple } from './integerNormalizer.ts'
 
 export function calculateNumeric<E>(schema1: CompiledSchema<E>, schema2: CompiledSchema<E>): ExpressionResult {
   if (isUndefinedNumber(schema1) || isUndefinedNumber(schema2)) {
@@ -26,6 +27,9 @@ export function calculateNumeric<E>(schema1: CompiledSchema<E>, schema2: Compile
 function isUndefinedNumber<E>(schema: CompiledSchema<E>): boolean {
   const { multipleOf } = schema
   if (multipleOf === undefined) {
+    return false
+  }
+  if (isUnitDividingIntegerMultiple(schema, multipleOf)) {
     return false
   }
   if (!Number.isInteger(multipleOf)) {

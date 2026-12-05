@@ -452,6 +452,31 @@ it.each<JsonValue>([{}, { a: 1 }])('rejects object constant %j and null in both 
   expect(comparePorts(port({ const: null }), port({ const: value })).kind).toBe('incompatible')
 })
 
+it('accepts integer ports connected to equivalent integer ports with unit-dividing fractional multipleOf', () => {
+  const baseInteger = { type: 'integer', minimum: 0, maximum: 100 }
+  expect(compareJSONSchema({ packageId: undefined, schema: baseInteger }, { packageId: undefined, schema: { ...baseInteger, multipleOf: 0.5 } })).toEqual({
+    kind: 'compatible',
+  })
+  expect(compareJSONSchema({ packageId: undefined, schema: baseInteger }, { packageId: undefined, schema: { ...baseInteger, multipleOf: 0.25 } })).toEqual({
+    kind: 'compatible',
+  })
+  expect(compareJSONSchema({ packageId: undefined, schema: { ...baseInteger, multipleOf: 0.5 } }, { packageId: undefined, schema: baseInteger })).toEqual({
+    kind: 'compatible',
+  })
+  expect(compareJSONSchema({ packageId: undefined, schema: baseInteger }, { packageId: undefined, schema: { ...baseInteger, multipleOf: 1 } })).toEqual({
+    kind: 'compatible',
+  })
+  expect(compareJSONSchema({ packageId: undefined, schema: baseInteger }, { packageId: undefined, schema: { ...baseInteger, multipleOf: 2.5 } }).kind).toBe(
+    'incompatible',
+  )
+  expect(
+    compareJSONSchema(
+      { packageId: undefined, schema: { type: 'number', minimum: 0, maximum: 100 } },
+      { packageId: undefined, schema: { type: 'number', minimum: 0, maximum: 100, multipleOf: 0.5 } },
+    ).kind,
+  ).toBe('incompatible')
+})
+
 it('accepts Sheets cells with nullable constants for identical, array and unconstrained inputs', () => {
   const source: JsonValue = {
     type: 'array',
