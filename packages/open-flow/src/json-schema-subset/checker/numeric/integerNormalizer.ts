@@ -8,9 +8,14 @@ export type Integer = {
   readonly range: Range
 }
 
+export function isUnitDividingIntegerMultiple<E>(schema: CompiledSchema<E>, multipleOf: number): boolean {
+  return schema.type === 'integer' && Number.isFinite(multipleOf) && multipleOf > 0 && multipleOf < 1 && Number.isInteger(1 / multipleOf)
+}
+
 export function normalizeInteger<E>(schema: CompiledSchema<E>): Integer | null {
   const floatRange = pickRange(schema)
-  const multipleOf = schema.multipleOf ?? 1
+  const rawMultipleOf = schema.multipleOf ?? 1
+  const multipleOf = isUnitDividingIntegerMultiple(schema, rawMultipleOf) ? 1 : rawMultipleOf
   const range = cutRange(floatRange, multipleOf)
 
   if (!range) {
