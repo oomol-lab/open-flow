@@ -372,10 +372,13 @@ function scalar(v: JsonValue): string {
   if (v != null && typeof v == 'object') throw new Error('Nested parameter values are unsupported.')
   return v == null ? '' : String(v)
 }
-export function buildRequest(config: OpenApiExecutor, input: Readonly<Record<string, JsonValue>>): { url: string; init: RequestInit } {
+export function buildRequest(config: OpenApiExecutor, supplied: Readonly<Record<string, JsonValue>>): { url: string; init: RequestInit } {
   const task = openApiTask(config)
+  const input: Record<string, JsonValue> = { ...supplied }
   for (const port of task.inputs) {
     if (!('handle' in port)) continue
+    // Execution passes null for nullable ports. Unless the schema accepts null, it means the input is absent.
+    if (input[port.handle] === null && port.nullable && !matchesSchema(null, port.jsonSchema)) delete input[port.handle]
     const value = input[port.handle]
     if (value === undefined) {
       if (!port.nullable) throw new Error('A required input is missing.')
