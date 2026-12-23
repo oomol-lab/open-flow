@@ -213,3 +213,35 @@ it('locates configuration errors at the blocking field shared with node validati
     expect(openApiIssues(invalid)).toEqual(issues.map((issue) => issue.message))
   }
 })
+
+it('treats null for an optional input whose schema rejects it as absent', () => {
+  const selected = selectOperation(
+    {
+      openapi: '3.1.0',
+      paths: {
+        '/items': {
+          post: {
+            parameters: [
+              { name: 'limit', in: 'query', schema: { type: 'integer' } },
+              { name: 'x-trace', in: 'header', schema: { type: 'string' } },
+              { name: 'cursor', in: 'query', schema: { type: ['string', 'null'] } },
+              { name: 'team', in: 'query', required: true, schema: { type: 'string' } },
+            ],
+            requestBody: { content: { 'application/json': { schema: { type: 'object' } } } },
+            responses: { '204': { description: 'empty' } },
+          },
+        },
+      },
+    },
+    'https://example.com/spec',
+    '/items',
+    'post',
+  )
+  const request = buildRequest(selected, { 'query.team': 'a', 'query.limit': null, 'header.x-trace': null, 'query.cursor': null, 'body': null })
+  expect(new URL(request.url).search).toBe('?cursor=&team=a')
+  const headers = new Headers(request.init.headers)
+  expect(headers.has('x-trace')).toBe(false)
+  expect(headers.has('content-type')).toBe(false)
+  expect(request.init.body).toBeUndefined()
+  expect(() => buildRequest(selected, { 'query.team': null })).toThrow('does not match')
+})
