@@ -4,6 +4,7 @@ import type { AddressInfo, IPVersion, SocketAddress } from 'node:net'
 import { createServer } from 'node:http'
 import { createServer as createTcpServer } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { isRestrictedTransitAddress } from './connector-transit-address.ts'
 import { ConnectorClient } from './connector.ts'
 
 const resolved = vi.hoisted(() => new Map<string, readonly LookupAddress[] | Error>())
@@ -31,6 +32,10 @@ vi.mock('node:dns', async (importOriginal) => {
       queueMicrotask(() => (result instanceof Error ? callback(result) : callback(null, result)))
     },
   }
+})
+
+it.each(['8.8.8.8', '64:ff9b::808:808', '2001:4860:4860::8888'])('allows public address %s', (address) => {
+  expect(isRestrictedTransitAddress(address)).toBe(false)
 })
 
 describe('Connector transit file download address checks', () => {
@@ -86,12 +91,27 @@ describe('Connector transit file download address checks', () => {
     })
   })
 
-  it('rejects restricted IPv6 literals', async () => {
-    for (const url of ['http://[::1]/x', 'http://[fe80::1]/x', 'http://[::ffff:127.0.0.1]/x', 'http://[fc00::1]/x']) {
-      await expect(client.downloadTransitFile(url, new AbortController().signal)).rejects.toMatchObject({
-        message: 'Connector transit download URL targets a restricted host.',
-      })
-    }
+  it.each([
+    '::1',
+    'fe80::1',
+    '::ffff:127.0.0.1',
+    'fc00::1',
+    '0:0:0:0:0:ffff:808:808',
+    '64:ff9b::a9fe:a9fe',
+    '64:ff9b::10.0.0.1',
+    '64:ff9b:1::1',
+    '2001:0::1',
+    '2002:a9fe:a9fe::',
+    'fec0::1',
+  ])('rejects %s both as a literal and in DNS answers', async (address) => {
+    const signal = new AbortController().signal
+    await expect(client.downloadTransitFile(`http://[${address}]/x`, signal)).rejects.toMatchObject({
+      message: 'Connector transit download URL targets a restricted host.',
+    })
+    resolved.set('files.example', [{ address, family: 6 }])
+    await expect(client.downloadTransitFile('http://files.example/x', signal)).rejects.toMatchObject({
+      message: 'Connector transit download URL resolved to a restricted address.',
+    })
   })
 
   it('accepts HTTP 205 responses with an empty body', async () => {

@@ -19,7 +19,6 @@ import * as Effect from 'effect/Effect'
 import { lookup as dnsLookup } from 'node:dns'
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
-import { BlockList, isIP } from 'node:net'
 import { Readable } from 'node:stream'
 import { silentLogger } from '../logger.ts'
 import { accessInvalid, assertConnectionNotDeferred, connectionRequired, ConnectorTaskError, unavailable } from './connector-contract.ts'
@@ -35,6 +34,7 @@ import {
   runtimeProvider,
   runtimeTeam,
 } from './connector-response.ts'
+import { isRestrictedTransitAddress, isRestrictedTransitHost } from './connector-transit-address.ts'
 import { ConnectorTransport, maxResponseBytes, RequestError } from './connector-transport.ts'
 import {
   providerAccessAllowsAction,
@@ -922,9 +922,6 @@ export class ConnectorClient implements ConnectorHost {
       throw nonRetryableTransitError('Connector transit download URL must use HTTP or HTTPS.')
     }
     const sameOrigin = target.origin === this.#origin.origin
-    if (!sameOrigin && isRestrictedTransitHost(target.hostname)) {
-      throw nonRetryableTransitError('Connector transit download URL targets a restricted host.')
-    }
     const headers: Record<string, string> = {}
     // Only send the Connector bearer token to the trusted Connector origin itself.
     if (sameOrigin && this.#token.length > 0) {
@@ -1021,50 +1018,6 @@ function nonRetryableTransitError(message: string, status?: number): ConnectorTa
   return new ConnectorTaskError('connector.unavailable', message, status, { retryable: false })
 }
 
-const restrictedTransitAddresses = /*#__PURE__*/ (() => {
-  const list = new BlockList()
-  for (const [network, prefix] of [
-    ['0.0.0.0', 8],
-    ['10.0.0.0', 8],
-    ['100.64.0.0', 10],
-    ['127.0.0.0', 8],
-    ['169.254.0.0', 16],
-    ['172.16.0.0', 12],
-    ['192.168.0.0', 16],
-    ['198.18.0.0', 15],
-    ['224.0.0.0', 3],
-  ] as const) {
-    list.addSubnet(network, prefix, 'ipv4')
-  }
-  for (const [network, prefix] of [
-    ['::', 128],
-    ['::1', 128],
-    ['fc00::', 7],
-    ['fe80::', 10],
-    ['ff00::', 8],
-  ] as const) {
-    list.addSubnet(network, prefix, 'ipv6')
-  }
-  return list
-})()
-
-/** Rejects loopback, private, link-local, shared, benchmark, multicast, and IPv4-mapped IPv6 addresses. */
-function isRestrictedTransitAddress(address: string): boolean {
-  const family = isIP(address)
-  if (family === 0) return true
-  if (family === 6 && address.toLowerCase().startsWith('::ffff:')) return true
-  return restrictedTransitAddresses.check(address, family === 4 ? 'ipv4' : 'ipv6')
-}
-
-/** Early rejection for local host names and restricted IP literals; resolved names are checked at connect time. */
-function isRestrictedTransitHost(rawHostname: string): boolean {
-  const host = rawHostname.toLowerCase().replace(/^\[|\]$/g, '')
-  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host === 'metadata.google.internal') {
-    return true
-  }
-  return isIP(host) !== 0 && isRestrictedTransitAddress(host)
-}
-
 /**
  * Resolves the host once and hands only validated addresses to the socket, so the checked address is the one
  * connected to (no second resolution that DNS rebinding could change).
@@ -1089,6 +1042,9 @@ const restrictedTransitLookup: NonNullable<Parameters<typeof httpRequest>[1]['lo
 
 /** Downloads an external transit file without following redirects, connecting only to validated public addresses. */
 function requestPublicTransitFile(target: URL, signal: AbortSignal): Promise<Response> {
+  if (isRestrictedTransitHost(target.hostname)) {
+    throw nonRetryableTransitError('Connector transit download URL targets a restricted host.')
+  }
   const request = target.protocol === 'https:' ? httpsRequest : httpRequest
   return new Promise((resolve, reject) => {
     const outgoing = request(
