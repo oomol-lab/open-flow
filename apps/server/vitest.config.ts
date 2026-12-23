@@ -10,6 +10,7 @@ export default defineConfig({
         'node/deployment/connector.ts',
         'node/deployment/connector-contract.ts',
         'node/deployment/connector-response.ts',
+        'node/deployment/connector-transit-address.ts',
         'node/deployment/connector-transport.ts',
         'node/application/connector-capabilities.ts',
         'node/application/control-service.ts',
